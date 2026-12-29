@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>WizzTracker - Adisyon · Yönetim</title>
+<style>
+  :root { --bg: #eef1ed; --card: #fbfcfa; --fg: #1a2320; --mut: #647069; --line: #dae0da; --acc: #1f7a5c; --acc-fg: #fff; --soft: #ddebe3; --err: #a8372b; --warn: #b26a00; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #111614; --card: #19201d; --fg: #e7ece8; --mut: #94a19a; --line: #2b3531; --acc: #58bf97; --acc-fg: #0c1512; --soft: #1e3a30; --err: #f08a7c; --warn: #e0b45a; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background: var(--bg); color: var(--fg); }
+  main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1 { font-size: 22px; margin: 0; } h2 { font-size: 16px; margin: 0 0 10px; }
+  .top { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+  .top .grow { flex: 1; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+  .kpi small { color: var(--mut); display: block; } .kpi b { font-size: 22px; font-variant-numeric: tabular-nums; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 1px solid var(--line); background: transparent; border-radius: 10px; padding: 8px 12px; cursor: pointer; }
+  button.p { background: var(--acc); color: var(--acc-fg); border-color: var(--acc); font-weight: 600; }
+  button.d { color: var(--err); }
+  button:disabled { opacity: .5; cursor: default; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+  input, select, textarea { background: transparent; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; width: 100%; }
+  label { display: block; font-size: 13px; color: var(--mut); margin: 10px 0 4px; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th { text-align: left; font-size: 12.5px; color: var(--mut); font-weight: 600; padding: 6px 10px; white-space: nowrap; }
+  td { padding: 9px 10px; border-top: 1px solid var(--line); white-space: nowrap; }
+  td.w { white-space: normal; min-width: 160px; }
+  tr.row { cursor: pointer; } tr.row:hover td { background: var(--soft); }
+  .num { text-align: right; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 7px; background: var(--soft); }
+  .tag.late { background: color-mix(in srgb, var(--warn) 22%, transparent); color: var(--warn); }
+  .tag.frozen { background: color-mix(in srgb, var(--err) 20%, transparent); color: var(--err); }
+  .mut { color: var(--mut); } .err { color: var(--err); }
+  .rowf { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .login { max-width: 380px; margin: 12vh auto 0; }
+  dialog { border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--fg); width: min(760px, 94vw); padding: 0; }
+  dialog::backdrop { background: rgba(0, 0, 0, .45); }
+  .dlg { padding: 18px; max-height: 88vh; overflow: auto; }
+  .intg { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-top: 10px; }
+  #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 10px; display: none; max-width: 90vw; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
+<div id="toast" role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const sb = supabase.createClient('https://opgszbyhstqlxahemyaf.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9wZ3N6Ynloc3RxbHhhaGVteWFmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgzMDI0MTksImV4cCI6MjExMzg3ODQxOX0.w7MLLeW9Lr5jECXnBNSTrWhXmcFaJZTWURXJTx1iG5o');
+const $ = (id) => document.getElementById(id), app = $('app'), dlg = $('dlg'), dlgBody = $('dlgBody');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const LABEL = { trial: 'Deneme', active: 'Aktif', late: 'Gecikti', frozen: 'Donduruldu' };
+const BIZ = { kafe: 'Kafe', restoran: 'Restoran', kasap: 'Kasap', manav: 'Manav' };
+// Her platformun istediği bilgiler farklıdır; alan adları platformların entegrasyon belgelerindeki adlardır.
+const PLATFORMS = {"Yemeksepeti": {"note": "Alanlar platform belgeleri doğrulanınca kesinleşecek.", "fields": []}, "Trendyol Yemek": {"note": "Alanlar platform belgeleri doğrulanınca kesinleşecek.", "fields": []}, "Getir Yemek": {"note": "Alanlar platform belgeleri doğrulanınca kesinleşecek.", "fields": []}, "Migros Yemek": {"note": "Alanlar platform belgeleri doğrulanınca kesinleşecek.", "fields": []}};
+const date = (s) => s ? new Date(s).toLocaleDateString('tr-TR') : '—';
+const ago = (s) => { if (!s) return '—'; const d = (Date.now() - new Date(s)) / 864e5; return d < 1 ? 'bugün' : d < 2 ? 'dün' : Math.floor(d) + ' gün önce'; };
+const left = (s) => Math.round((new Date(s + 'T00:00:00') - new Date(new Date().toDateString())) / 864e5);
+const mb = (b) => (b / 1048576).toFixed(b < 1048576 ? 2 : 1) + ' MB';
+let orgs = [], filter = '';
+function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', 3500); }
+async function rpc(name, args) { const { data, error } = await sb.rpc(name, args); if (error) throw new Error(error.message); return data; }
+
+function loginView(msg) {
+  app.innerHTML = `<div class="card login"><h1>Yönetim paneli</h1><p class="mut">WizzTracker - Adisyon</p>
+    <form id="f"><label for="m">E-posta</label><input id="m" type="email" autocomplete="username" required>
+    <label for="p">Şifre</label><input id="p" type="password" autocomplete="current-password" required>
+    <p class="err" id="e">${esc(msg || '')}</p><button class="p" style="width:100%">Giriş yap</button></form></div>`;
+  $('f').onsubmit = async (ev) => {
+    ev.preventDefault();
+    const { error } = await sb.auth.signInWithPassword({ email: $('m').value.trim(), password: $('p').value });
+    if (error) return void ($('e').textContent = 'E-posta ya da şifre yanlış.');
+    start();
+  };
+}
+
+async function start() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return loginView();
+  try {
+    if (!(await rpc('is_admin'))) { await sb.auth.signOut(); return loginView('Bu hesap yönetici değil.'); }
+    await load();
+  } catch (e) { loginView('Bağlanılamadı: ' + e.message); }
+}
+
+async function load() {
+  orgs = await rpc('admin_orgs');
+  const { data: cfg } = await sb.from('app_config').select('value').eq('key', 'pay_info').maybeSingle();
+  const n = (st) => orgs.filter((o) => o.status === st).length, total = orgs.reduce((a, o) => a + Number(o.bytes), 0);
+  app.innerHTML = `<div class="top"><h1>Yönetim paneli</h1><span class="grow"></span><button id="ref">Yenile</button><button id="out">Çıkış</button></div>
+    <div class="kpis">
+      <div class="kpi"><small>İşletme</small><b>${orgs.length}</b></div>
+      <div class="kpi"><small>Aktif abone</small><b>${n('active')}</b></div>
+      <div class="kpi"><small>Denemede</small><b>${n('trial')}</b></div>
+      <div class="kpi"><small>Ödemesi geciken</small><b>${n('late')}</b></div>
+      <div class="kpi"><small>Dondurulmuş</small><b>${n('frozen')}</b></div>
+      <div class="kpi"><small>Toplam veri</small><b>${mb(total)}</b></div>
+    </div>
+    <div class="card"><div class="rowf" style="margin-bottom:10px"><h2 style="margin:0">İşletmeler</h2><span style="flex:1"></span><input id="q" placeholder="Ad ya da e-posta ara" style="max-width:260px" value="${esc(filter)}" aria-label="İşletme ara"></div>
+      <div class="scroll"><table><thead><tr><th>İşletme</th><th>Durum</th><th>Bitiş</th><th class="num">Kalan</th><th class="num">Üye</th><th class="num">Kurye</th><th class="num">30 gün satış</th><th class="num">Veri</th><th>Son hareket</th><th class="num">Bağlantı</th></tr></thead><tbody id="rows"></tbody></table></div>
+      <p class="mut" id="empty" style="display:none">Kayıt yok.</p></div>
+    <div class="card"><h2>Abonelik ödeme bilgisi</h2><p class="mut" style="margin-top:0">Süresi dolan müşterinin ekranında görünür: IBAN, alıcı adı, ödeme sonrası kime haber vereceği.</p>
+      <textarea id="pay" rows="4" placeholder="Örnek: Aylık 1.000 ₺ · IBAN TR.. · Alıcı: .. · Ödemeden sonra 05.. numarasına WhatsApp'tan yazın">${esc(cfg?.value ?? '')}</textarea>
+      <div class="rowf" style="margin-top:10px"><button class="p" id="paySave">Kaydet</button></div></div>`;
+  $('ref').onclick = load;
+  $('out').onclick = async () => { await sb.auth.signOut(); loginView(); };
+  $('q').oninput = (e) => { filter = e.target.value; rows(); };
+  $('paySave').onclick = async () => {
+    const { error } = await sb.from('app_config').upsert({ key: 'pay_info', value: $('pay').value.trim(), updated_at: new Date().toISOString() });
+    toast(error ? 'Kaydedilemedi: ' + error.message : 'Kaydedildi');
+  };
+  rows();
+}
+
+function rows() {
+  const q = filter.trim().toLocaleLowerCase('tr');
+  const list = orgs.filter((o) => !q || (o.name + ' ' + (o.owner_email || '')).toLocaleLowerCase('tr').includes(q));
+  $('rows').innerHTML = list.map((o) => `<tr class="row" data-id="${o.id}" tabindex="0"><td class="w"><b>${esc(o.name)}</b><br><span class="mut">${esc(BIZ[o.biz] || o.biz)} · ${esc(o.owner_email || 'sahibi yok')}</span></td>
+    <td><span class="tag ${o.status}">${LABEL[o.status] || o.status}</span></td><td>${date(o.paid_until)}</td><td class="num">${left(o.paid_until)} gün</td>
+    <td class="num">${o.members}</td><td class="num">${o.couriers}</td><td class="num">${o.sales_30d}</td><td class="num">${mb(Number(o.bytes))}</td><td>${ago(o.last_activity)}</td><td class="num">${o.integrations || '—'}</td></tr>`).join('');
+  $('empty').style.display = list.length ? 'none' : 'block';
+  for (const tr of $('rows').querySelectorAll('tr')) { tr.onclick = () => detail(tr.dataset.id); tr.onkeydown = (e) => { if (e.key === 'Enter') detail(tr.dataset.id); }; }
+}
+
+async function detail(id) {
+  const o = orgs.find((x) => x.id === id);
+  let d;
+  try { d = await rpc('admin_org', { p_org: id }); } catch (e) { return toast(e.message); }
+  const act = async (fn, okMsg) => { try { await fn(); toast(okMsg); await load(); detail(id); } catch (e) { toast('Olmadı: ' + e.message); } };
+  dlgBody.innerHTML = `<div class="rowf"><h1 style="flex:1">${esc(o.name)}</h1><button id="x">Kapat</button></div>
+    <p class="mut">${esc(BIZ[o.biz] || o.biz)} · açılış ${date(o.created_at)} · <span class="tag ${o.status}">${LABEL[o.status]}</span> · bitiş ${date(o.paid_until)} (${left(o.paid_until)} gün)</p>
+    <h2>Abonelik</h2><div class="rowf">
+      <button class="p" data-m="1">Ödeme alındı · +1 ay</button><button data-m="3">+3 ay</button><button data-m="12">+12 ay</button>
+      ${o.status === 'frozen' ? '' : '<button class="d" id="frz">Dondur</button>'}</div>
+    <h2 style="margin-top:18px">Üyeler</h2><div class="scroll"><table><thead><tr><th>E-posta</th><th>Ad</th><th>Rol</th><th>Son giriş</th></tr></thead><tbody>
+      ${d.members.map((m) => `<tr><td>${esc(m.email || '—')}</td><td>${esc(m.name)}</td><td>${{ owner: 'Sahip', staff: 'Çalışan', courier: 'Kurye' }[m.role] || m.role}</td><td>${ago(m.last_sign_in)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="mut">Kayıtlar: ${Object.entries(d.kinds).map(([k, n]) => `${esc(k)} ${n}`).join(' · ') || 'yok'}</p>
+    <h2 style="margin-top:18px">Platform bağlantıları</h2>
+    <p class="mut" style="margin-top:0">Müşteri uygulamasında bunların hiçbiri görünmez; siparişler bağlantı açıkken işletmenin Online sekmesine kendiliğinden düşer.</p>
+    <div id="intg"></div>
+    <div class="rowf" style="margin-top:12px"><select id="np" style="max-width:220px" aria-label="Platform">${Object.keys(PLATFORMS).filter((p) => !d.integrations.some((i) => i.platform === p)).map((p) => `<option>${p}</option>`).join('')}</select><button id="add">Bağlantı ekle</button>
+      <span style="flex:1"></span><select id="tp" style="max-width:180px" aria-label="Deneme siparişi platformu">${Object.keys(PLATFORMS).map((p) => `<option>${p}</option>`).join('')}</select><button id="test">Deneme siparişi gönder</button></div>`;
+  $('x').onclick = () => dlg.close();
+  for (const b of dlgBody.querySelectorAll('[data-m]')) b.onclick = () => act(() => rpc('admin_extend', { p_org: id, p_months: Number(b.dataset.m) }), `+${b.dataset.m} ay uzatıldı`);
+  if ($('frz')) $('frz').onclick = () => confirm(o.name + ' dondurulsun mu? Verileri durur ama yazamaz.') && act(() => rpc('admin_set_status', { p_org: id, p_status: 'frozen' }), 'Donduruldu');
+  $('test').onclick = () => act(() => rpc('admin_test_order', { p_org: id, p_platform: $('tp').value }), 'Deneme siparişi gönderildi; işletmenin Online sekmesine düşer');
+  $('add').onclick = () => $('np').value && act(async () => { const { error } = await sb.from('integrations').insert({ org_id: id, platform: $('np').value }); if (error) throw new Error(error.message); }, 'Bağlantı eklendi; bilgileri doldurun');
+  $('intg').innerHTML = d.integrations.map((i) => {
+    const def = PLATFORMS[i.platform] || { fields: [], note: '' };
+    return `<div class="intg" data-i="${i.id}"><div class="rowf"><b style="flex:1">${esc(i.platform)}</b><label style="margin:0;display:flex;gap:6px;align-items:center;color:inherit"><input type="checkbox" class="on" style="width:auto" ${i.active ? 'checked' : ''}> Açık</label></div>
+      <p class="mut" style="margin:6px 0 0">${esc(def.note)}</p>
+      ${def.fields.map((f) => `<label>${esc(f.label)}</label><input class="fld" data-k="${esc(f.key)}" value="${esc(i.creds?.[f.key] ?? '')}" ${f.secret ? 'type="password" autocomplete="off"' : ''}>`).join('')}
+      <label>Not (yalnızca size görünür)</label><input class="note" value="${esc(i.note)}">
+      <p class="mut" style="margin:8px 0">Son eşitleme: ${i.last_sync ? new Date(i.last_sync).toLocaleString('tr-TR') : 'henüz yok'}${i.last_error ? ` · <span class="err">${esc(i.last_error)}</span>` : ''}</p>
+      <div class="rowf"><button class="p sv">Kaydet</button><button class="d rm">Bağlantıyı sil</button></div></div>`;
+  }).join('') || '<p class="mut">Bağlantı yok.</p>';
+  for (const box of $('intg').querySelectorAll('.intg')) {
+    const iid = box.dataset.i;
+    box.querySelector('.sv').onclick = () => act(async () => {
+      const creds = {}; for (const f of box.querySelectorAll('.fld')) creds[f.dataset.k] = f.value.trim();
+      const { error } = await sb.from('integrations').update({ creds, active: box.querySelector('.on').checked, note: box.querySelector('.note').value.trim() }).eq('id', iid);
+      if (error) throw new Error(error.message);
+    }, 'Kaydedildi');
+    box.querySelector('.rm').onclick = () => confirm('Bağlantı silinsin mi?') && act(async () => { const { error } = await sb.from('integrations').delete().eq('id', iid); if (error) throw new Error(error.message); }, 'Silindi');
+  }
+  if (!dlg.open) dlg.showModal();
+}
+start();
+</script>
+</body>
+</html>
