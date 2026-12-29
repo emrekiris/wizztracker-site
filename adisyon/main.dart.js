@@ -149930,42 +149930,50 @@ gyQ(){var s=this.cy,r=A.m(s).i("cP<1,2>")
 s=A.K(new A.cP(s,r),r.i("o.E"))
 B.j.eN(s,new A.am8(this))
 return s},
-aQR(a6){var s,r,q,p,o,n,m,l,k,j,i,h,g,f,e,d,c,b,a,a0,a1,a2,a3,a4,a5=a6.ay
-a5.toString
-s=a6.b
+aQR(a){var s,r,q,p,o,n,m,l,k,j,i,h,g,f="note",e="platform",d=a.ay
+d.toString
+s=a.b
 if(s==="online")r="Online \xf6dendi"
-else{q=a5.h(0,"payAt")
-r=A.j(q==null?"Kap\u0131da nakit":q)}q=a5.h(0,"cu")
-p=a5.h(0,"cn")
-o=a5.h(0,"cuAt")
-if(o==null)o=Date.now()
-n=a6.c
-m=this.c.a
-l=a5.h(0,"name")
-if(l==null)l=""
-k=a5.h(0,"phone")
-if(k==null)k=""
-j=a5.h(0,"addr")
-if(j==null)j=""
-i=a5.h(0,"note")
-if(i==null)i=""
-h=a5.h(0,"platform")
-if(h==null)h=""
-a5=a5.h(0,"code")
-if(a5==null)a5=""
-g=a6.ghh()
-f=r==="Online \xf6dendi"?0:a6.ghh()-a6.w
-e=A.b([],t.Mq)
-for(d=a6.d,c=d.length,b=t.N,a=t.K,a0=0;a0<d.length;d.length===c||(0,A.q)(d),++a0){a1=d[a0]
-a2=A.p(b,a)
-a3=a1.as
-a4=a1.c
-a2.j(0,"n",a3.length===0?a4:a4+" ("+a3+")")
-a2.j(0,"q",a1.w)
-a2.j(0,"u",a1.d)
-a3=a1.f
-if(a3.length!==0)a2.j(0,"note",a3)
-e.push(a2)}return A.a0(["id",a6.a,"cu",q,"cn",p,"at",o,"kind",s,"title",n,"shop",m,"name",l,"phone",k,"addr",j,"note",i,"platform",h,"code",a5,"payAt",r,"total",g,"due",f,"items",e],b,t.z)},
+else{q=d.h(0,"payAt")
+r=A.j(q==null?"Kap\u0131da nakit":q)}q=t.N
+p=t.z
+o=A.p(q,p)
+o.j(0,"id",a.a)
+o.j(0,"cu",d.h(0,"cu"))
+o.j(0,"cn",d.h(0,"cn"))
+n=d.h(0,"cuAt")
+o.j(0,"at",n==null?Date.now():n)
+o.j(0,"kind",s)
+o.j(0,"title",a.c)
+o.j(0,"shop",this.c.a)
+s=d.h(0,"name")
+o.j(0,"name",s==null?"":s)
+s=d.h(0,"phone")
+o.j(0,"phone",s==null?"":s)
+s=d.h(0,"addr")
+o.j(0,"addr",s==null?"":s)
+s=d.h(0,f)
+o.j(0,f,s==null?"":s)
+s=d.h(0,e)
+o.j(0,e,s==null?"":s)
+s=d.h(0,"code")
+o.j(0,"code",s==null?"":s)
+o.j(0,"payAt",r)
+o.j(0,"total",a.ghh())
+o.j(0,"due",r==="Online \xf6dendi"?0:a.ghh()-a.w)
+s=A.b([],t.Mq)
+for(n=a.d,m=n.length,l=t.K,k=0;k<n.length;n.length===m||(0,A.q)(n),++k){j=n[k]
+i=A.p(q,l)
+h=j.as
+g=j.c
+i.j(0,"n",h.length===0?g:g+" ("+h+")")
+i.j(0,"q",j.w)
+i.j(0,"u",j.d)
+h=j.f
+if(h.length!==0)i.j(0,f,h)
+s.push(i)}o.j(0,"items",s)
+if(typeof d.h(0,"lat")=="number"&&typeof d.h(0,"lng")=="number")o.R(0,A.a0(["lat",d.h(0,"lat"),"lng",d.h(0,"lng")],q,p))
+return o},
 JC(a,b){var s,r,q=this,p=a.ay
 if(p!=null)s=q.n4(a)===b&&q.Da(a)==null
 else s=!0
