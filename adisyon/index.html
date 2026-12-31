@@ -45,14 +45,24 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
+  <!-- Uygulama inene kadar boş ekran yerine bunu gösterir; ilk çizimde kalkar. -->
+  <style>
+    #yukleniyor { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center; background: #111614; color: #94a19a; font: 15px -apple-system, "Segoe UI", Roboto, sans-serif; }
+    #yukleniyor b { font-size: 30px; color: #58bf97; }
+    #yukleniyor i { width: 28px; height: 28px; border: 3px solid #2b3531; border-top-color: #58bf97; border-radius: 50%; animation: don 0.9s linear infinite; }
+    @keyframes don { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { #yukleniyor i { animation: none; } }
+  </style>
+  <div id="yukleniyor"><b>Adisyon</b><i></i><span>Yükleniyor…</span></div>
+  <script>addEventListener('flutter-first-frame', () => document.getElementById('yukleniyor')?.remove());</script>
   <!--
-    You can customize the "flutter_bootstrap.js?v=1798724630" script.
+    You can customize the "flutter_bootstrap.js?v=1798725291" script.
     This is useful to provide a custom configuration to the Flutter loader
     or to give the user feedback during the initialization process.
 
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
-  <script src="flutter_bootstrap.js?v=1798724630" async></script>
+  <script src="flutter_bootstrap.js?v=1798725291" async></script>
 </body>
 </html>
