@@ -93,7 +93,7 @@ async function load() {
   orgs = await rpc('admin_orgs');
   const { data: cfg } = await sb.from('app_config').select('value').eq('key', 'pay_info').maybeSingle();
   const n = (st) => orgs.filter((o) => o.status === st).length, total = orgs.reduce((a, o) => a + Number(o.bytes), 0);
-  app.innerHTML = `<div class="top"><h1>Yönetim paneli</h1><span class="grow"></span><button id="ref">Yenile</button><button id="out">Çıkış</button></div>
+  app.innerHTML = `<div class="top"><h1>Yönetim paneli</h1><span class="grow"></span><button id="ref">Yenile</button><button id="pw">Şifre değiştir</button><button id="out">Çıkış</button></div>
     <div class="kpis">
       <div class="kpi"><small>İşletme</small><b>${orgs.length}</b></div>
       <div class="kpi"><small>Aktif abone</small><b>${n('active')}</b></div>
@@ -110,6 +110,13 @@ async function load() {
       <div class="rowf" style="margin-top:10px"><button class="p" id="paySave">Kaydet</button></div></div>`;
   $('ref').onclick = load;
   $('out').onclick = async () => { await sb.auth.signOut(); loginView(); };
+  $('pw').onclick = async () => {
+    const p = prompt('Yeni şifre (en az 6 karakter)');
+    if (!p) return;
+    if (p.length < 6) return toast('Şifre en az 6 karakter olmalı');
+    const { error } = await sb.auth.updateUser({ password: p });
+    toast(error ? 'Değiştirilemedi: ' + error.message : 'Şifre değiştirildi');
+  };
   $('q').oninput = (e) => { filter = e.target.value; rows(); };
   $('paySave').onclick = async () => {
     const { error } = await sb.from('app_config').upsert({ key: 'pay_info', value: $('pay').value.trim(), updated_at: new Date().toISOString() });
