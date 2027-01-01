@@ -177,11 +177,13 @@ function draw() {
     <div class="lang" role="group" aria-label="Dil / Language">
       <button type="button" data-l="tr" aria-pressed="${!en}">Türkçe</button><button type="button" data-l="en" aria-pressed="${en}">English</button></div><div class="${th.layout}">`;
   let any = false;
-  for (const c of cats) {
-    const list = items.filter((p) => p.cat === c);
+  // "Çok satanlar": menünün kendi sırası bozulmaz; en üste ayrı bir bölüm olarak eklenir (en az 3 ürün varsa)
+  const TOP = '\u2605', top = (menu.top || []).map((id) => items.find((p) => p.id === id)).filter((p) => p && !p.out);
+  for (const c of [...(top.length >= 3 ? [TOP] : []), ...cats]) {
+    const list = c === TOP ? top : items.filter((p) => p.cat === c);
     if (!list.length) continue;
     any = true;
-    h += `<h2>${esc(en ? (menu.catEn[c] || EN[c] || c) : c)}</h2>`;
+    h += `<h2>${c === TOP ? (en ? 'Most popular' : 'Çok satanlar') : esc(en ? (menu.catEn[c] || EN[c] || c) : c)}</h2>`;
     for (const p of list) {
       const name = en ? (p.en || EN[p.name] || p.name) : p.name, d = en ? (p.descEn || p.desc) : p.desc;
       const dots = th.price === 'dots' && th.layout === 'liste', priceHtml = `<span class="p">${tl(p.price)}${p.unit === 'kg' ? ' / kg' : ''}</span>`;
