@@ -102,6 +102,7 @@ async function load() {
       <div class="kpi"><small>Dondurulmuş</small><b>${n('frozen')}</b></div>
       <div class="kpi"><small>Toplam veri</small><b>${mb(total)}</b></div>
     </div>
+    <div id="branches"></div>
     <div class="card"><div class="rowf" style="margin-bottom:10px"><h2 style="margin:0">İşletmeler</h2><span style="flex:1"></span><input id="q" placeholder="Ad ya da e-posta ara" style="max-width:260px" value="${esc(filter)}" aria-label="İşletme ara"></div>
       <div class="scroll"><table><thead><tr><th>İşletme</th><th>Durum</th><th>Bitiş</th><th class="num">Kalan</th><th class="num">Üye</th><th class="num">Kurye</th><th class="num">30 gün satış</th><th class="num">Veri</th><th>Son hareket</th><th class="num">Bağlantı</th></tr></thead><tbody id="rows"></tbody></table></div>
       <p class="mut" id="empty" style="display:none">Kayıt yok.</p></div>
@@ -128,7 +129,12 @@ async function load() {
 function rows() {
   const q = filter.trim().toLocaleLowerCase('tr');
   const list = orgs.filter((o) => !q || (o.name + ' ' + (o.owner_email || '')).toLocaleLowerCase('tr').includes(q));
-  $('rows').innerHTML = list.map((o) => `<tr class="row" data-id="${o.id}" tabindex="0"><td class="w"><b>${esc(o.name)}</b><br><span class="mut">${esc(BIZ[o.biz] || o.biz)} · ${esc(o.owner_email || 'sahibi yok')}</span></td>
+  // yeni açılan şubeler (son 7 gün) ve süresi bitmek üzere olan şube denemeleri en üstte uyarı olarak durur
+  const fresh = orgs.filter((o) => o.parent && o.status !== 'active' && (Date.now() - new Date(o.created_at).getTime() < 7 * 864e5 || o.status === 'trial'));
+  $('branches').innerHTML = fresh.length ? `<div class="card" style="border-color:var(--warn, #b45309)"><b>Yeni şubeler · ${fresh.length}</b><p class="mut" style="margin:4px 0 8px">Şube 1 günlük denemeyle açılır; süresini uzatmazsanız ertesi gece dondurulur.</p>` +
+    fresh.map((o) => `<div class="rowf" style="margin:6px 0"><span style="flex:1"><b>${esc(o.name)}</b> <span class="tag ${o.status}">${LABEL[o.status] || o.status}</span><br><span class="mut">ana işletme: ${esc(o.parent_name || '—')} · açan: ${esc(o.opened_by_email || o.owner_email || '—')} · ${date(o.created_at)} · bitiş ${date(o.paid_until)} (${left(o.paid_until)} gün)</span></span><button data-open="${o.id}">Aç</button></div>`).join('') + '</div>' : '';
+  for (const b of $('branches').querySelectorAll('[data-open]')) b.onclick = () => detail(b.dataset.open);
+  $('rows').innerHTML = list.map((o) => `<tr class="row" data-id="${o.id}" tabindex="0"><td class="w"><b>${esc(o.name)}</b>${o.parent ? ' <span class="tag trial">şube</span>' : ''}${o.no_branch ? ' <span class="tag frozen">şube açamaz</span>' : ''}<br><span class="mut">${esc(BIZ[o.biz] || o.biz)} · ${esc(o.owner_email || 'sahibi yok')}${o.parent ? ' · ana: ' + esc(o.parent_name || '—') : ''}</span></td>
     <td><span class="tag ${o.status}">${LABEL[o.status] || o.status}</span></td><td>${date(o.paid_until)}</td><td class="num">${left(o.paid_until)} gün</td>
     <td class="num">${o.members}</td><td class="num">${o.couriers}</td><td class="num">${o.sales_30d}</td><td class="num">${mb(Number(o.bytes))}</td><td>${ago(o.last_activity)}</td><td class="num">${o.integrations || '—'}</td></tr>`).join('');
   $('empty').style.display = list.length ? 'none' : 'block';
@@ -143,8 +149,13 @@ async function detail(id) {
   dlgBody.innerHTML = `<div class="rowf"><h1 style="flex:1">${esc(o.name)}</h1><button id="x">Kapat</button></div>
     <p class="mut">${esc(BIZ[o.biz] || o.biz)} · açılış ${date(o.created_at)} · <span class="tag ${o.status}">${LABEL[o.status]}</span> · bitiş ${date(o.paid_until)} (${left(o.paid_until)} gün)</p>
     <h2>Abonelik</h2><div class="rowf">
-      <button class="p" data-m="1">Ödeme alındı · +1 ay</button><button data-m="3">+3 ay</button><button data-m="12">+12 ay</button>
+      <button class="p" data-m="1">Ödeme alındı · +1 ay</button><button data-m="3">+3 ay</button><button data-m="12">+12 ay</button><button data-d="1">+1 gün</button><button data-d="7">+7 gün</button>
       ${o.status === 'frozen' ? '' : '<button class="d" id="frz">Dondur</button>'}</div>
+    <h2 style="margin-top:18px">Şubeler</h2>
+    <p class="mut" style="margin-top:0">${o.parent ? `Bu işletme bir şubedir. Ana işletme: <b>${esc(o.parent_name || '—')}</b> · açan: ${esc(o.opened_by_email || '—')} · ${date(o.created_at)}` : 'Ana işletme.'}
+      ${(() => { const root = o.parent || o.id, fam = orgs.filter((x) => x.id !== o.id && (x.id === root || x.parent === root)); return fam.length ? '<br>Aynı hesabın öbür işletmeleri: ' + fam.map((x) => esc(x.name) + ' (' + (LABEL[x.status] || x.status) + ')').join(', ') : ''; })()}</p>
+    <div class="rowf"><span style="flex:1">${o.no_branch ? 'Bu hesap <b>yeni şube açamaz</b>.' : 'Bu hesap yeni şube açabilir (1 günlük denemeyle).'}</span>
+      <button id="brn" class="${o.no_branch ? 'p' : 'd'}">${o.no_branch ? 'Şube açmaya izin ver' : 'Şube açmayı kapat'}</button></div>
     <h2 style="margin-top:18px">Üyeler</h2><div class="scroll"><table><thead><tr><th>E-posta</th><th>Ad</th><th>Rol</th><th>Son giriş</th></tr></thead><tbody>
       ${d.members.map((m) => `<tr><td>${esc(m.email || '—')}</td><td>${esc(m.name)}</td><td>${{ owner: 'Sahip', staff: 'Çalışan', courier: 'Kurye' }[m.role] || m.role}</td><td>${ago(m.last_sign_in)}</td></tr>`).join('')}</tbody></table></div>
     <p class="mut">Kayıtlar: ${Object.entries(d.kinds).map(([k, n]) => `${esc(k)} ${n}`).join(' · ') || 'yok'}</p>
@@ -155,6 +166,8 @@ async function detail(id) {
       <span style="flex:1"></span><select id="tp" style="max-width:180px" aria-label="Deneme siparişi platformu">${Object.keys(PLATFORMS).map((p) => `<option>${p}</option>`).join('')}</select><button id="test">Deneme siparişi gönder</button></div>`;
   $('x').onclick = () => dlg.close();
   for (const b of dlgBody.querySelectorAll('[data-m]')) b.onclick = () => act(() => rpc('admin_extend', { p_org: id, p_months: Number(b.dataset.m) }), `+${b.dataset.m} ay uzatıldı`);
+  for (const b of dlgBody.querySelectorAll('[data-d]')) b.onclick = () => act(() => rpc('admin_extend_days', { p_org: id, p_days: Number(b.dataset.d) }), `+${b.dataset.d} gün uzatıldı`);
+  $('brn').onclick = () => act(() => rpc('admin_set_branching', { p_org: id, p_allow: !!o.no_branch }), o.no_branch ? 'Şube açmaya izin verildi' : 'Şube açma kapatıldı');
   if ($('frz')) $('frz').onclick = () => confirm(o.name + ' dondurulsun mu? Verileri durur ama yazamaz.') && act(() => rpc('admin_set_status', { p_org: id, p_status: 'frozen' }), 'Donduruldu');
   $('test').onclick = () => act(() => rpc('admin_test_order', { p_org: id, p_platform: $('tp').value }), 'Deneme siparişi gönderildi; işletmenin Online sekmesine düşer');
   $('add').onclick = () => $('np').value && act(async () => { const { error } = await sb.from('integrations').insert({ org_id: id, platform: $('np').value }); if (error) throw new Error(error.message); }, 'Bağlantı eklendi; bilgileri doldurun');

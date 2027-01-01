@@ -95,7 +95,10 @@ const THEMES = {"sade": {"bg": "#FFFFFF", "fg": "#1A2320", "muted": "#647069", "
 const app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const tl = (k) => { const w = Math.floor(Math.abs(k) / 100), f = Math.abs(k) % 100; return w.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (f ? ',' + String(f).padStart(2, '0') : '') + ' ₺'; };
-const QS = new URLSearchParams(location.search), ORG = QS.get('i') || '', TAB = QS.get('m') || '';
+const QS = new URLSearchParams(location.search), ORG = QS.get('i') || '';
+// masa: masa karekodundan gelir; genel karekodda müşteri listeden seçer (sekme kapanana kadar hatırlanır)
+let TAB = QS.get('m') || '', tables = [];
+try { if (!TAB) TAB = sessionStorage.getItem('masa-' + ORG) || ''; } catch (e) {}
 const HEAD = { 'Content-Type': 'application/json', apikey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9wZ3N6Ynloc3RxbHhhaGVteWFmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgzMDI0MTksImV4cCI6MjExMzg3ODQxOX0.w7MLLeW9Lr5jECXnBNSTrWhXmcFaJZTWURXJTx1iG5o', Authorization: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9wZ3N6Ynloc3RxbHhhaGVteWFmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgzMDI0MTksImV4cCI6MjExMzg3ODQxOX0.w7MLLeW9Lr5jECXnBNSTrWhXmcFaJZTWURXJTx1iG5o' };
 const rpc = (fn, body) => fetch('https://opgszbyhstqlxahemyaf.supabase.co/rest/v1/rpc/' + fn, { method: 'POST', headers: HEAD, body: JSON.stringify(body) });
 // sipariş: masa adı okunabildiyse açıktır. Sepet: [{p: ürün kimliği, o: [seçenek adları], q: adet}]
@@ -127,6 +130,15 @@ async function send(type, items, note) {
     const j = await r.json().catch(() => ({}));
     return j.message || (en ? 'Could not send. Please tell the waiter.' : 'Gönderilemedi. Lütfen garsona söyleyin.');
   } catch (e) { return en ? 'No connection. Please try again.' : 'Bağlantı yok. Yeniden deneyin.'; }
+}
+function pickTable() {
+  const secs = [...new Set(tables.map((t) => t.section))];
+  let h = `<h3>${en ? 'Choose your table' : 'Masanızı seçin'}</h3>`;
+  for (const sc of secs) h += (sc ? `<h4>${esc(sc)}</h4>` : '') + '<div style="display:flex;flex-wrap:wrap;gap:8px">' + tables.filter((t) => t.section === sc).map((t) => `<button type="button" class="btn" style="flex:0 0 auto;min-width:96px" data-t="${esc(t.id)}">${esc(t.name)}</button>`).join('') + '</div>';
+  h += `<div class="acts"><button class="btn" type="button" data-x>${en ? 'Cancel' : 'Vazgeç'}</button></div>`;
+  const d = modal(h);
+  d.querySelector('[data-x]').onclick = () => d.close();
+  for (const b of d.querySelectorAll('[data-t]')) b.onclick = () => { const t = tables.find((x) => x.id === b.dataset.t); TAB = t.id; tname = t.name; cart = []; try { sessionStorage.setItem('masa-' + ORG, TAB); } catch (e) {} d.close(); draw(); };
 }
 function openCart() {
   const rows = cart.map((c, i) => `<div class="ci"><div class="t"><b>${esc(pname(prod(c.p)))}</b>${c.o.length ? `<span class="d">${esc(c.o.join(', '))}</span>` : ''}<span class="d">${tl(unitPrice(c) * c.q)}</span></div>
@@ -186,15 +198,21 @@ function draw() {
   document.body.classList.toggle('ordering', !!tname);
   if (tname) {
     const n = cartCount();
-    h += `<div class="bar"><div class="in2"><div class="who">${esc(tname)} · ${en ? 'order from your table' : 'masanızdan sipariş verin'}</div><div class="row">
+    h += `<div class="bar"><div class="in2"><div class="who">${esc(tname)} · ${en ? 'order from your table' : 'masanızdan sipariş verin'}${tables.length > 1 ? ` · <a href="#" data-a="table" style="color:var(--accent);font-weight:700">${en ? 'change table' : 'masayı değiştir'}</a>` : ''}</div><div class="row">
       <button type="button" class="btn" data-a="call">${en ? 'Call waiter' : 'Garson çağır'}</button>
       <button type="button" class="btn" data-a="bill">${en ? 'Bill' : 'Hesap iste'}</button>
       <button type="button" class="btn fill" data-a="cart" ${n ? '' : 'disabled'}>${n ? `${en ? 'Order' : 'Sepet'} (${n}) · ${tl(cartTotal())}` : (en ? 'Cart is empty' : 'Sepet boş')}</button></div></div></div>`;
   }
+  else if (tables.length) {
+    // genel karekod okutuldu: sipariş için önce masa seçilir
+    h += `<div class="bar"><div class="in2"><div class="who">${en ? 'You can order from your table.' : 'Masanızdan sipariş verebilirsiniz.'}</div><div class="row"><button type="button" class="btn fill" data-a="table">${en ? 'Choose your table to order' : 'Sipariş için masanızı seçin'}</button></div></div></div>`;
+  }
+  document.body.classList.toggle('ordering', !!tname || tables.length > 0);
   app.innerHTML = h;
   for (const b of app.querySelectorAll('.lang button')) b.onclick = () => { en = b.dataset.l === 'en'; draw(); };
+  for (const b of app.querySelectorAll('[data-a=table]')) b.onclick = (e) => { e.preventDefault(); pickTable(); };
   for (const b of app.querySelectorAll('.add')) b.onclick = () => { const p = prod(b.dataset.p); if (!p) return; (p.opts || []).length ? pickOptions(p) : addToCart(p, []); };
-  for (const b of app.querySelectorAll('.bar [data-a]')) b.onclick = async () => {
+  for (const b of app.querySelectorAll('.bar button[data-a]:not([data-a=table])')) b.onclick = async () => {
     if (b.dataset.a === 'cart') return openCart();
     b.disabled = true;
     const err = await send(b.dataset.a, [], '');
@@ -211,7 +229,11 @@ function draw() {
     menu = r.ok ? await r.json() : null;
     if (!menu) return void (app.innerHTML = '<p class="msg">Menü bulunamadı. Karekodu yeniden okutun.</p>');
     // sipariş yalnızca işletme açtıysa ve masa karekodu okutulduysa; masa adı okunamazsa sayfa yalnızca menü olarak kalır
-    if (menu.qrOrder && TAB) { try { const t = await rpc('qr_table', { p_org: id, p_tab: TAB }); tname = t.ok ? await t.json() : null; } catch (e) { tname = null; } }
+    if (menu.qrOrder) {
+      try { const l = await rpc('qr_tables', { p_org: id }); tables = l.ok ? (await l.json()) || [] : []; } catch (e) { tables = []; }
+      tname = tables.find((t) => t.id === TAB)?.name || null;
+      if (!tname) TAB = '';
+    }
     draw();
   } catch (e) {
     app.innerHTML = '<p class="msg">Menü yüklenemedi. İnternet bağlantınızı kontrol edip sayfayı yenileyin.</p>';
