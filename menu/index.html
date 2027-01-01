@@ -106,7 +106,9 @@ let tname = null, cart = [];
 const prod = (id) => menu.products.find((p) => p.id === id);
 const pname = (p) => (en ? (p.en || EN[p.name] || p.name) : p.name);
 const lineKey = (c) => c.p + '|' + c.o.join('|');
-const unitPrice = (c) => { const p = prod(c.p); return p ? p.price + (p.opts || []).filter((o) => c.o.includes(o.n)).reduce((a, o) => a + (o.p || 0), 0) : 0; };
+// sepette seçenekler sıra numarasıyla tutulur (aynı adlı iki seçenek karışmasın)
+const optNames = (c) => { const p = prod(c.p); return c.o.map((i) => p?.opts?.[i]?.n).filter(Boolean); };
+const unitPrice = (c) => { const p = prod(c.p); return p ? p.price + (p.opts || []).filter((o, i) => c.o.includes(i)).reduce((a, o) => a + (o.p || 0), 0) : 0; };
 const cartCount = () => cart.reduce((a, c) => a + c.q, 0), cartTotal = () => cart.reduce((a, c) => a + c.q * unitPrice(c), 0);
 function toast(text) { document.querySelector('.toast')?.remove(); const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = text; document.body.append(d); setTimeout(() => d.remove(), 4000); }
 function addToCart(p, o) { const c = { p: p.id, o, q: 1 }, old = cart.find((x) => lineKey(x) === lineKey(c)); old ? (old.q = Math.min(20, old.q + 1)) : cart.push(c); draw(); }
@@ -116,12 +118,13 @@ function pickOptions(p) {
   const groups = [...new Set(p.opts.filter((o) => o.g).map((o) => o.g))], extras = p.opts.filter((o) => !o.g);
   const diff = (o) => (o.p ? ` <span class="d" style="display:inline">${o.p > 0 ? '+' : '−'}${tl(o.p)}</span>` : '');
   let h = `<h3>${esc(pname(p))}</h3><form method="dialog">`;
-  for (const g of groups) h += `<h4>${esc(g)} · ${en ? 'choose one' : 'birini seçin'}</h4>` + p.opts.filter((o) => o.g === g).map((o) => `<label><input type="radio" name="g-${esc(g)}" value="${esc(o.n)}" required><span>${esc(o.n)}${diff(o)}</span></label>`).join('');
-  if (extras.length) h += `<h4>${en ? 'Extras' : 'Ekstralar'}</h4>` + extras.map((o) => `<label><input type="checkbox" value="${esc(o.n)}"><span>${esc(o.n)}${diff(o)}</span></label>`).join('');
+  const ix = (o) => p.opts.indexOf(o);
+  groups.forEach((g, gi) => { h += `<h4>${esc(g)} · ${en ? 'choose one' : 'birini seçin'}</h4>` + p.opts.filter((o) => o.g === g).map((o) => `<label><input type="radio" name="g-${gi}" value="${ix(o)}" required><span>${esc(o.n)}${diff(o)}</span></label>`).join(''); });
+  if (extras.length) h += `<h4>${en ? 'Extras' : 'Ekstralar'}</h4>` + extras.map((o) => `<label><input type="checkbox" value="${ix(o)}"><span>${esc(o.n)}${diff(o)}</span></label>`).join('');
   h += `<div class="acts"><button class="btn" type="button" data-x>${en ? 'Cancel' : 'Vazgeç'}</button><button class="btn fill" type="submit">${en ? 'Add' : 'Ekle'}</button></div></form>`;
   const d = modal(h);
   d.querySelector('[data-x]').onclick = () => d.close();
-  d.querySelector('form').onsubmit = () => { const chosen = [...d.querySelectorAll('input:checked')].map((i) => i.value); addToCart(p, p.opts.filter((o) => chosen.includes(o.n)).map((o) => o.n)); };
+  d.querySelector('form').onsubmit = () => { addToCart(p, [...d.querySelectorAll('input:checked')].map((i) => Number(i.value)).sort((a, b) => a - b)); };
 }
 async function send(type, items, note) {
   try {
@@ -141,7 +144,7 @@ function pickTable() {
   for (const b of d.querySelectorAll('[data-t]')) b.onclick = () => { const t = tables.find((x) => x.id === b.dataset.t); TAB = t.id; tname = t.name; cart = []; try { sessionStorage.setItem('masa-' + ORG, TAB); } catch (e) {} d.close(); draw(); };
 }
 function openCart() {
-  const rows = cart.map((c, i) => `<div class="ci"><div class="t"><b>${esc(pname(prod(c.p)))}</b>${c.o.length ? `<span class="d">${esc(c.o.join(', '))}</span>` : ''}<span class="d">${tl(unitPrice(c) * c.q)}</span></div>
+  const rows = cart.map((c, i) => `<div class="ci"><div class="t"><b>${esc(pname(prod(c.p)))}</b>${c.o.length ? `<span class="d">${esc(optNames(c).join(', '))}</span>` : ''}<span class="d">${tl(unitPrice(c) * c.q)}</span></div>
     <button type="button" data-i="${i}" data-d="-1" aria-label="${en ? 'Decrease' : 'Azalt'}">−</button><b>${c.q}</b><button type="button" data-i="${i}" data-d="1" aria-label="${en ? 'Increase' : 'Artır'}">+</button></div>`).join('');
   const d = modal(`<h3>${en ? 'Your order' : 'Siparişiniz'} · ${esc(tname)}</h3>${rows}<div class="tot"><span>${en ? 'Total' : 'Toplam'}</span><span>${tl(cartTotal())}</span></div>
     <textarea maxlength="120" placeholder="${en ? 'Note (optional)' : 'Not (isteğe bağlı): şekersiz, acısız…'}" aria-label="${en ? 'Note' : 'Not'}"></textarea>
